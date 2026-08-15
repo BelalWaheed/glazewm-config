@@ -1,0 +1,10 @@
+# GlazeWM & Zebar runtime logs
+*.log
+errors.log
+glazewm/errors.log
+zebar/errors.log
+
+# Windows temporary / thumbnail files
+Thumbs.db
+desktop.ini
+*.tmp
