@@ -7,7 +7,8 @@ general:
   shutdown_commands: ["shell-exec taskkill /IM zebar.exe /F"]
 
   # Commands to run after the WM config is reloaded.
-  config_reload_commands: ["shell-exec wscript.exe //B \"C:\\Users\\bel\\.glzr\\Restart-Zebar.vbs\""]
+  config_reload_commands:
+    ["shell-exec wscript.exe //B \"%USERPROFILE%\\.glzr\\Restart-Zebar.vbs\""]
 
   # Whether to automatically focus windows underneath the cursor.
   focus_follows_cursor: false
@@ -26,9 +27,9 @@ general:
     trigger: "monitor_focus"
 
   # How windows should be hidden when switching workspaces.
-  # - 'cloak': Recommended. Hides windows using native Windows DWM cloaking with no animation or glitching.
-  # - 'hide': Legacy method (v3.5 and earlier) that has stability issues with many apps.
-  hide_method: "cloak"
+  # - 'cloak': Recommended for newer systems.
+  # - 'hide': Legacy method that works natively with Windows 11 Alt+Tab by using Win32 SW_HIDE.
+  hide_method: "hide"
 
   # Affects which windows get shown in the native Windows taskbar.
   # - 'true': Show all windows (regardless of workspace).
@@ -40,14 +41,14 @@ gaps:
   scale_with_dpi: true
 
   # Gap between adjacent windows.
-  inner_gap: "12px"
+  inner_gap: "6px"
 
   # Gap between windows and the screen edge. Top gap accommodates Zebar (36px + offset).
   outer_gap:
-    top: "40px"
-    right: "12px"
-    bottom: "14px"
-    left: "12px"
+    top: "38px"
+    right: "6px"
+    bottom: "0px"
+    left: "6px"
 
 window_effects:
   # Visual effects to apply to the focused window.
@@ -64,8 +65,8 @@ window_effects:
 
     # Change the corner style of the window's frame.
     corner_style:
-      enabled: false
-      style: "square"
+      enabled: true
+      style: "rounded"
 
     # Change the transparency of the window.
     transparency:
@@ -80,8 +81,8 @@ window_effects:
     hide_title_bar:
       enabled: false
     corner_style:
-      enabled: false
-      style: "square"
+      enabled: true
+      style: "rounded"
     transparency:
       enabled: false
       opacity: "0%"
@@ -96,8 +97,8 @@ window_behavior:
     tiling:
       centered: true
     floating:
-      # Whether to center floating windows by default.
-      centered: true
+      # Whether to center floating windows by default. Set to false to allow natural cascading/staggering
+      centered: false
 
       # Whether to show floating windows as always on top.
       shown_on_top: false
@@ -122,87 +123,168 @@ workspaces:
 
 window_rules:
   # ============================================================================
-  # 1. IGNORE RULES: System elements, overlays, crashpad pipes, background hosts
+  # TIER 1: IGNORE RULES (System elements, shell, overlays, crashpad pipes)
   # ============================================================================
   - commands: ["ignore"]
     match:
-      # Native taskbar, system trays, and desktop workers
+      # Taskbars, system trays, and desktop workers
       - window_class: { equals: "Shell_TrayWnd" }
       - window_class: { equals: "Shell_SecondaryTrayWnd" }
+      - window_class: { equals: "TopLevelWindowForOverflowXamlIsland" }
+      - window_class: { equals: "NotifyIconOverflowWindow" }
       - window_class: { regex: "(?i)Progman|WorkerW" }
       - window_process: { equals: "zebar" }
 
-      # Screen capture / Screenshot overlays & Game Bar
-      - window_process: { regex: '(?i)Lightshot|ScreenClippingHost|SnippingToolHost|Flameshot|ShareX|Greenshot' }
-      - window_title: { regex: '(?i)Lightshot|Select area' }
+
+      # Modern XAML & context menus
+      - window_class: { equals: "Xaml_WindowedPopupClass" }
+      - window_class: { equals: "Shell_InputSwitchTopLevelWindow" }
+
+      # Windows core windows & shell hosts
       - window_class: { regex: '(?i)Windows\.UI\.Core\.CoreWindow' }
-        window_title: { regex: '(?i)Screen clipping|Snipping Tool' }
-      - window_process: { regex: '(?i)GameBar|GameBarFTServer|XboxGamingOverlay' }
+      - window_process:
+          {
+            regex: "(?i)SearchHost|SearchApp|StartMenuExperienceHost|TextInputHost|ShellExperienceHost|LockApp",
+          }
+      - window_process: { regex: "(?i)Widgets|WidgetService" }
 
-      # Picture-in-Picture overlays
-      - window_title: { regex: '(?i)picture[- ]in[- ]picture' }
+      # Screen capture / screenshot overlays & Game Bar
+      - window_process:
+          {
+            regex: "(?i)Lightshot|ScreenClippingHost|SnippingToolHost|Flameshot|ShareX|Greenshot",
+          }
+      - window_title: { regex: "(?i)Lightshot|Select area" }
+      - window_process:
+          { regex: "(?i)GameBar|GameBarFTServer|XboxGamingOverlay" }
 
-      # PowerToys non-window utilities
-      - window_process: { equals: 'PowerToys' }
+      # Picture-in-Picture overlays (strictly scoped to standalone PiP popup windows)
+      - window_process:
+          { regex: "(?i)brave|chrome|msedge|firefox|zen|vivaldi|arc|opera" }
+        window_title: { regex: "(?i)^picture[- ]in[- ]picture$" }
+
+      # GPU overlays
+      - window_process:
+          {
+            regex: "(?i)NVIDIA GeForce Experience|NVIDIA Share|AMD Adrenalin|RadeonSoftware",
+          }
+      - window_class:
+          {
+            regex: "(?i)CEF-OSC-WIDGET|NvContainerWindowClass|AMDHdrPreviewClass",
+          }
+
+      # Remote Desktop & Virtualization
+      - window_process: { regex: "(?i)msrdc|mstsc|vmware|VirtualBoxVM" }
+
+      # PowerToys overlays
+      - window_process: { equals: "PowerToys" }
         window_class: { regex: 'HwndWrapper\[PowerToys\..*?\]' }
-      - window_process: { equals: 'PowerToys' }
-        window_title: { regex: '.*? - Peek' }
+      - window_process:
+          {
+            regex: '(?i)PowerToys\.(ColorPickerUI|PowerLauncher|Awake|CropAndLock|Peek\.UI)',
+          }
 
-      # GPU overlays & Notification daemons
-      - window_process: { regex: '(?i)NVIDIA GeForce Experience|NVIDIA Share|AMD Adrenalin' }
-      - window_class: { regex: '(?i)CEF-OSC-WIDGET|NvContainerWindowClass' }
+      # AutoHotkey background engines
+      - window_class: { equals: "AutoHotkey" }
 
   # ============================================================================
-  # 2. FLOATING RULES: Dialogs, Settings, System Tools, Pickers, Mini-Players
+  # TIER 2: SIZED FLOATING RULES (O2om Companion, Floating Terminals, FilePilot)
+  # ============================================================================
+  # Dedicated O2om Focus & Posture Companion (Always Floating & Always on Top)
+  - commands: ["set-floating --shown-on-top"]
+    match:
+      - window_process: { regex: "(?i)o2om" }
+      - window_process: { regex: "(?i)o2om-v4" }
+      - window_title: { regex: "(?i)o2om" }
+
+  # Dedicated Floating Terminals & FilePilot (Sized with natural cascading)
+  # - commands: ["set-floating --width 1150px --height 720px"]
+  #   match:
+  #     - window_process:
+  #         {
+  #           regex: "(?i)WindowsTerminal|wt|pwsh|powershell|cmd|alacritty|wezterm|kitty",
+  #         }
+  #     - window_class:
+  #         { regex: "(?i)CASCADIA_HOSTING_WINDOW_CLASS|ConsoleWindowClass" }
+  #     - window_process: { regex: "(?i)FPilot|FilePilot" }
+  #     - window_title: { regex: "(?i)FilePilot" }
+
+  # ============================================================================
+  # TIER 3: CENTERED DIALOGS & UTILITIES (Modals, Dialogs, Settings, System Tools)
   # ============================================================================
   - commands: ["set-floating --centered"]
     match:
-      # Standard Win32 dialogs (File Open/Save, message boxes, properties)
-      - window_class: { regex: '^#32770$' }
+      # Win32 dialogs (File Open/Save, message boxes, properties) & progress
+      - window_class: { regex: "^#32770$" }
+      - window_class: { equals: "OperationStatusWindow" }
 
-      # Windows system utilities & settings
-      - window_process: { regex: "(?i)Taskmgr|Taskmgr64" }
-      - window_process: { regex: "(?i)SystemSettings|msiexec|regedit|mmc|cleanmgr|dxdiag" }
+      # JetBrains IDE dialogs
+      - window_class: { equals: "SunAwtDialog" }
+
+      # System utilities
+      - window_process:
+          {
+            regex: "(?i)Taskmgr|Taskmgr64|SystemSettings|msiexec|regedit|mmc|cleanmgr|dxdiag|CredentialUIBroker|Consent",
+          }
       - window_process: { regex: "(?i)CalculatorApp|Calculator|SnippingTool" }
-      - window_title: { regex: "(?i)Task Manager|Settings|Properties|Run|Device Manager|Registry Editor|Disk Management" }
-      - window_title: { regex: "(?i)setup|installer|uninstaller|update|updater|wizard" }
 
-      # Quick utilities & search tools
-      - window_process: { regex: "(?i)Everything|QuickLook|Bitwarden|1Password|KeePassXC" }
-      - window_process: { regex: "(?i)AutoHotkey|AutoHotkey64|AutoHotkey32|AutoHotkeyUX" }
-      - window_process: { regex: "(?i)FPilot" }
-      - window_process: { regex: "(?i)soffice" }
+      # System dialog titles (anchored)
+      - window_title:
+          {
+            regex: "(?i)^(Task Manager|Settings|System Properties|Run|Device Manager|Registry Editor|Disk Management|Storage Cleanup)$",
+          }
 
-      # Steam secondary windows (chat, friends, guard dialog, popups)
+      # Installers / Updaters (scoped to process)
+      - window_process:
+          {
+            regex: "(?i)msiexec|setup|installer|uninstaller|vs_installer|vs_installershell|vs_update",
+          }
+
+      # Search & Utilities
+      - window_process:
+          { regex: "(?i)Everything|QuickLook|Bitwarden|1Password|KeePassXC" }
+      - window_class: { equals: "AutoHotkeyGUI" }
+
+      # Secondary app windows
+      # Steam (friends list, guard, news, chat, settings)
       - window_process: { equals: "steam" }
-        window_title: { regex: "(?i)Friends List|Steam Guard|Special Offers|News|Chat|Settings|Steam - News" }
+        window_title:
+          {
+            regex: "(?i)Friends List|Steam Guard|Special Offers|News|Chat|Settings|Steam - News",
+          }
 
-      # Spotify & Media mini-players
+      # Spotify mini-player
       - window_process: { equals: "Spotify" }
         window_title: { regex: "(?i)Mini Player" }
 
-      # Discord / Slack updater and popout voice/video panels
+      # Discord / Slack updater and voice/video panels
       - window_process: { regex: "(?i)Discord|DiscordCanary|Slack" }
         window_title: { regex: "(?i)Discord Updater|Voice Call|Screen Share" }
 
+      # Zoom / Teams meetings and popups
+      - window_process: { regex: "(?i)Zoom|Teams" }
+        window_title: { regex: "(?i)Zoom Meeting|Participants|Chat" }
+
   # ============================================================================
-  # 3. TILING RULES: Primary Apps, Editors, Browsers, Terminals, Messengers
+  # TIER 4: TILING RULES (Primary Apps, Editors, Browsers, Messengers)
   # ============================================================================
-  - commands: ["set-tiling"]
+  - commands: ["toggle-fullscreen --maximized=false", "set-tiling"]
     match:
+      # Windows Explorer
+      - window_class: { equals: "CabinetWClass" }
+
       # Code Editors & IDEs
       - window_class: { equals: "Code" }
       - window_class: { equals: "obsidian" }
-      - window_process: { regex: "(?i)Code|cursor|Antigravity|idea64|pycharm64|webstorm64|clion64|devenv" }
-      - window_title: { regex: "(?i)Visual Studio Code|Cursor|Antigravity|Obsidian" }
+      - window_process:
+          {
+            regex: "(?i)Code|cursor|Antigravity|idea64|pycharm64|webstorm64|clion64|devenv|soffice|soffice.bin",
+          }
+      - window_title:
+          { regex: "(?i)Visual Studio Code|Cursor|Antigravity|Obsidian" }
 
       # Web Browsers (Main Application Windows)
-      - window_process: { regex: "(?i)brave|chrome|msedge|firefox|zen|vivaldi|arc" }
-      - window_title: { regex: ".*(Brave|Chrome|Edge|Firefox|Zen|Vivaldi|Arc).*" }
-
-      # Terminals
-      - window_process: { regex: "(?i)WindowsTerminal|wt|pwsh|powershell|cmd|alacritty|wezterm|kitty" }
-      - window_class: { regex: "(?i)CASCADIA_HOSTING_WINDOW_CLASS|ConsoleWindowClass" }
+      - window_process:
+          { regex: "(?i)brave|chrome|msedge|firefox|zen|vivaldi|arc|opera" }
 
       # Communication & Media (Main Windows)
       - window_process: { regex: "(?i)Telegram" }
@@ -236,9 +318,9 @@ keybindings:
   - commands: ["focus --direction right"]
     bindings: ["alt+l", "alt+right"]
   - commands: ["focus --direction up"]
-    bindings: ["alt+k", "alt+up"]
+    bindings: ["alt+k", "alt+page_up"]
   - commands: ["focus --direction down"]
-    bindings: ["alt+j", "alt+down"]
+    bindings: ["alt+j", "alt+page_down"]
 
   # ----------------------------------------------------------------------------
   # Move Window Directionally
@@ -248,9 +330,9 @@ keybindings:
   - commands: ["move --direction right"]
     bindings: ["alt+shift+l", "alt+shift+right"]
   - commands: ["move --direction up"]
-    bindings: ["alt+shift+k", "alt+shift+up"]
+    bindings: ["alt+shift+k", "alt+shift+page_up"]
   - commands: ["move --direction down"]
-    bindings: ["alt+shift+j", "alt+shift+down"]
+    bindings: ["alt+shift+j", "alt+shift+page_down"]
 
   # ----------------------------------------------------------------------------
   # Window Resizing
@@ -295,7 +377,7 @@ keybindings:
 
   # Close focused window safely.
   - commands: ["close"]
-    bindings: ["alt+shift+q"]
+    bindings: ["alt+`"]
 
   # ----------------------------------------------------------------------------
   # Workspace Switching (Alt + 1..9)
@@ -357,7 +439,7 @@ keybindings:
   # System, Shell, and Window Manager Operations
   # ----------------------------------------------------------------------------
   # Launch Terminal.
-  - commands: ["shell-exec pwsh"]
+  - commands: ["shell-exec wt.exe"]
     bindings: ["alt+/"]
 
   # Reload GlazeWM configuration and restart Zebar.
@@ -375,3 +457,15 @@ keybindings:
   # Safe Exit GlazeWM.
   - commands: ["wm-exit"]
     bindings: ["alt+shift+e"]
+
+  # ----------------------------------------------------------------------------
+  # System Maintenance (PC Boost & Storage Cleanup)
+  # ----------------------------------------------------------------------------
+  # Quick PC Boost (trim working sets + clear temp)
+  - commands: ["shell-exec wscript.exe //B \"%USERPROFILE%\\.glzr\\Run-Boost.vbs\""]
+    bindings: ["ctrl+delete"]
+
+  # Safe Storage Cleanup
+  - commands: ["shell-exec wscript.exe //B \"%USERPROFILE%\\.glzr\\Run-CleanStorage.vbs\""]
+    bindings: ["ctrl+insert"]
+

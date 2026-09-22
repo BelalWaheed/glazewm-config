@@ -13,11 +13,14 @@ Optimized, high-performance tiling window management setup for Windows 11/10 usi
    - Filtered so pressing `Alt + Tab` only reveals windows on the currently active workspace.
 3. **Categorized 3-Tier Window Rules**:
    - **Ignore**: Taskbars, system trays, desktop workers, screen capture overlays (Lightshot, Snipping Tool), GPU overlays.
-   - **Floating (Centered)**: File pickers (`#32770`), Windows Settings, Task Manager, Control Panel, dialogs, quick utilities (Everything, QuickLook, Bitwarden, KeePassXC).
-   - **Tiling**: IDEs (VS Code, Cursor, Antigravity, JetBrains), browsers (Brave, Chrome, Edge, Firefox), terminals, and messengers.
-4. **Silent Zebar Integration**:
+   - **Floating (with Natural Cascading)**: Terminals (`pwsh`, `WindowsTerminal`, `cmd`), FilePilot (`FPilot`), file pickers (`#32770`), Windows Settings, Task Manager, Control Panel, dialogs, quick utilities (Everything, QuickLook, Bitwarden, KeePassXC).
+   - **Tiling**: IDEs & Editors (VS Code, Cursor, Antigravity, JetBrains, Obsidian), browsers (Brave, Chrome, Edge, Firefox), and main messengers.
+4. **Auto-Hiding Zebar Top Bar (2-Second Hover)**:
+   - Zebar remains hidden off-screen while you work, maximizing vertical screen real estate with a uniform `12px` top gap.
+   - Hovering your mouse at the top of the monitor for 2 seconds smoothly slides Zebar down as an interactive overlay; moving the mouse away instantly hides it.
+5. **Silent Zebar Integration**:
    - Zero console popups or log windows on reload via native background script (`Restart-Zebar.vbs`).
-5. **Elevated Privilege Support**:
+6. **Elevated Privilege Support**:
    - Complete bypass of Windows UIPI to manage Administrator windows (Task Manager, Admin Terminal) via Windows Task Scheduler.
 
 ---
@@ -49,7 +52,7 @@ Optimized, high-performance tiling window management setup for Windows 11/10 usi
 - `Alt + Shift + Space`: Toggle floating mode (centered)
 - `Alt + F`: Toggle fullscreen mode
 - `Alt + M`: Minimize window
-- `Alt + Shift + Q`: Close focused window
+- `Alt + \``: Close focused window
 
 ### Window Resizing
 - `Alt + [` / `Alt + ]`: Resize width (-2% / +2%)
@@ -62,6 +65,8 @@ Optimized, high-performance tiling window management setup for Windows 11/10 usi
 - `Alt + Shift + W`: Redraw all windows
 - `Alt + Shift + P`: Pause / Resume GlazeWM (ideal for gaming or screen sharing)
 - `Alt + Shift + E`: Safe exit GlazeWM
+- `Ctrl + Delete`: Quick PC Boost (memory trim + temp clean)
+- `Ctrl + Insert`: Safe Storage Cleanup GUI
 
 ---
 
@@ -71,16 +76,16 @@ Optimized, high-performance tiling window management setup for Windows 11/10 usi
 Diagnoses any window and outputs ready-to-paste YAML rules for `config.yaml`:
 ```powershell
 # Inspect the active focused window (gives 2 seconds to focus the target window)
-pwsh -NoProfile -File C:\Users\bel\.glzr\Inspect-GlazeWindow.ps1
+pwsh -NoProfile -File "$HOME\.glzr\Inspect-GlazeWindow.ps1"
 
 # List all windows currently managed by GlazeWM
-pwsh -NoProfile -File C:\Users\bel\.glzr\Inspect-GlazeWindow.ps1 -All
+pwsh -NoProfile -File "$HOME\.glzr\Inspect-GlazeWindow.ps1" -All
 ```
 
 ### 2. `Register-GlazeWM-AdminTask.ps1` (Admin Privilege Setup)
 Registers GlazeWM to start with Administrator privileges at logon without UAC prompts:
 ```powershell
-pwsh -NoProfile -File C:\Users\bel\.glzr\Register-GlazeWM-AdminTask.ps1
+pwsh -NoProfile -File "$HOME\.glzr\Register-GlazeWM-AdminTask.ps1"
 ```
 
 ### 3. `Restart-Zebar.vbs` (Silent Restarter)

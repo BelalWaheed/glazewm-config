@@ -1,8 +1,13 @@
 # GlazeWM & Zebar runtime logs
+logs/*.log
 *.log
 errors.log
 glazewm/errors.log
 zebar/errors.log
+!logs/.gitkeep
+
+# Backups
+backups/
 
 # Windows temporary / thumbnail files
 Thumbs.db

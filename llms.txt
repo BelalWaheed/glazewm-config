@@ -1,0 +1,99 @@
+# GlazeWM & Zebar Dotfiles - Technical Architecture & Reference
+
+> Production-ready tiling window manager configuration and automation toolchain for Windows 11 and Windows 10.
+
+## Project Overview
+
+GlazeWM Dotfiles provides an enterprise-grade tiling window management environment for Windows, integrating GlazeWM v3.10+ and Zebar v3.3+ with native automation utilities. It eliminates compositor stutter through Hardware DWM Cloaking, bypasses Windows User Interface Privilege Isolation (UIPI) via elevated scheduled tasks, and bundles zero-overhead WinForms maintenance utilities for memory optimization and storage reclamation.
+
+## Repository Layout
+
+- `glazewm/config.yaml`: Core window management rules, layout geometry, outer/inner gaps, and keybindings.
+- `zebar/settings.json`: Status bar pack configuration, widget layout, and system monitors.
+- `zebar/packs/`: Installed Zebar widget packs (Overline Zebar).
+- `docs/architecture.md`: Detailed architecture flowcharts and technical runtime rationale.
+- `docs/README.md`: Extended documentation, setup guides, and troubleshooting notes.
+- `Install.ps1`: Automated 1-click dependency resolution and setup script.
+- `Uninstall.ps1`: Clean teardown and backup script.
+- `Register-GlazeWM-AdminTask.ps1`: Windows Task Scheduler registration script for UIPI elevation.
+- `Inspect-GlazeWindow.ps1`: Real-time Win32 HWND inspector and YAML rule snippet generator.
+- `Boost-PC.ps1`: Memory working-set trimming (`EmptyWorkingSet`) and user temp cleanup.
+- `Clean-Storage.ps1`: Tiered storage reclamation utility with Per-Monitor V2 DPI WinForms GUI.
+- `Run-Boost.vbs`: Zero-console silent launcher for `Boost-PC.ps1`.
+- `Run-CleanStorage.vbs`: Zero-console silent launcher for `Clean-Storage.ps1`.
+- `Restart-Zebar.vbs`: Zero-console silent restarter for Zebar on config reloads.
+- `.github/workflows/ci.yml`: Automated CI validating YAML syntax, referenced scripts, and PowerShell linting.
+
+## Architectural Decisions
+
+### 1. DWM Cloaking vs. Legacy Hide
+- **Legacy Mechanism (`hide_method: "hide"`)**: Uses Win32 `ShowWindow(SW_HIDE)` or moves windows off-screen. This leads to viewport flickering, thread race conditions, and Electron/Chromium/Qt apps dropping DirectX/OpenGL swapchains.
+- **Hardware Cloaking (`hide_method: "cloak"`)**: Invokes `DwmSetWindowAttribute(hWnd, DWMWA_CLOAK, ...)`. Windows Desktop Window Manager retains the window buffer and DirectComposition swapchain in GPU memory while hiding it from the desktop compositor. Transitions complete in under 10 milliseconds.
+
+### 2. Privilege Escalation & UIPI Bypass
+- **The Problem**: Windows User Interface Privilege Isolation (UIPI) blocks standard integrity processes from sending Win32 messages (`WM_COMMAND`, `SetWindowPos`, `SetWinEventHook`) to elevated processes (Task Manager, Admin Windows Terminal, Registry Editor).
+- **The Solution**: `Register-GlazeWM-AdminTask.ps1` configures a Scheduled Task with `RunLevel: Highest` at user logon (`LogonType: Interactive`). GlazeWM runs at highest integrity, enabling control over all windows without user account control (UAC) prompts or disabled hooks.
+
+### 3. Native WinForms vs. WebView2 Maintenance
+- **Native Efficiency**: Maintenance utilities (`Boost-PC.ps1`, `Clean-Storage.ps1`) leverage .NET `System.Windows.Forms` and `System.Drawing` compiled into the PowerShell runtime with Per-Monitor V2 DPI awareness (`SetProcessDpiAwarenessContext`).
+- **Zero Overhead**: Avoids spawning Chromium/WebView2 renderer processes (150MB+ RAM footprint) for transient maintenance tasks. Memory trimming frees working sets directly via `psapi.dll!EmptyWorkingSet`.
+
+### 4. Zero-Console Execution (VBS Subsystem Bridge)
+- Invoking `powershell.exe` or `pwsh.exe` via `shell-exec` creates temporary Win32 console windows (`conhost.exe` / `OpenConsole.exe`) that flash on screen.
+- Launching through `wscript.exe //B` with VBScript wrappers runs within `IMAGE_SUBSYSTEM_WINDOWS_GUI`, ensuring zero visual flicker. Script paths and PowerShell 7 binaries are resolved dynamically at runtime without hardcoded user directories.
+
+## Keybindings Reference
+
+### Window Navigation & Movement
+- `Alt + H` / `Alt + Left`: Focus window left
+- `Alt + L` / `Alt + Right`: Focus window right
+- `Alt + K` / `Alt + PageUp`: Focus window up
+- `Alt + J` / `Alt + PageDown`: Focus window down
+- `Alt + Shift + H` / `Alt + Shift + Left`: Move window left
+- `Alt + Shift + L` / `Alt + Shift + Right`: Move window right
+- `Alt + Shift + K` / `Alt + Shift + PageUp`: Move window up
+- `Alt + Shift + J` / `Alt + Shift + PageDown`: Move window down
+
+### Layout & Window State
+- `Alt + V`: Toggle tiling direction (horizontal / vertical split)
+- `Alt + Space`: Cycle focus between tiling, floating, and fullscreen windows
+- `Alt + Shift + Space`: Toggle floating mode (centered)
+- `Alt + T`: Force focused window into tiling mode
+- `Alt + F`: Toggle fullscreen mode
+- `Alt + M`: Toggle minimized state
+- `Alt + \``: Close focused window safely
+- `Alt + R`: Enter interactive resize mode (`HJKL` or arrow keys, `Escape` or `Enter` to exit)
+
+### Workspaces
+- `Alt + 1..9`: Focus workspace 1 through 9
+- `Alt + Shift + 1..9`: Move focused window to workspace 1..9 and switch focus
+- `Alt + S`: Switch to most recently active workspace
+- `Alt + Shift + U`: Move workspace to left monitor
+- `Alt + Shift + O`: Move workspace to right monitor
+
+### System & Maintenance
+- `Alt + /`: Launch Windows Terminal (`wt.exe`)
+- `Alt + Shift + R`: Reload GlazeWM configuration and silently restart Zebar
+- `Alt + Shift + W`: Redraw all windows to resolve compositor artifacts
+- `Alt + Shift + P`: Pause or resume window management (useful for gaming)
+- `Alt + Shift + E`: Exit GlazeWM
+- `Ctrl + Delete`: Quick PC Boost (trim process working sets + clear user temp)
+- `Ctrl + Insert`: Safe Storage Cleanup dialog
+
+## Troubleshooting Guide
+
+### Elevated Windows Cannot Be Focused or Managed
+- Cause: GlazeWM is running as standard user and cannot control elevated processes due to Windows UIPI.
+- Fix: Run `pwsh -NoProfile -File Register-GlazeWM-AdminTask.ps1` from an elevated prompt to create the highest-integrity logon task.
+
+### Black Artifacts or Window Flashing on Workspace Switch
+- Cause: Legacy `hide` method unmapping windows.
+- Fix: Ensure `hide_method: "cloak"` is specified under `general` in `glazewm/config.yaml`.
+
+### Zebar Does Not Appear or Disappears After Reload
+- Cause: Zombie `zebar.exe` process holding IPC port or file locks.
+- Fix: Run `cscript //nologo Restart-Zebar.vbs` or execute `taskkill /IM zebar.exe /F` then launch `zebar`.
+
+### Custom Window Rule Not Matching
+- Cause: Incorrect window class or process name.
+- Fix: Run `pwsh -NoProfile -File Inspect-GlazeWindow.ps1` and focus the target window within 2 seconds to generate exact YAML rule snippets.
